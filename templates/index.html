@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JARVIS // SECURITY SYSTEM</title>
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    
+    <style>
+        .emotion-wrapper {
+            margin-top: 20px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 15px;
+        }
+        .emotion-box {
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid #06b6d4; /* Default Cyan */
+            color: #06b6d4;
+            padding: 15px;
+            text-align: center;
+            font-size: 24px;
+            font-family: 'Rajdhani', sans-serif;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-shadow: 0 0 10px #06b6d4;
+            border-radius: 4px;
+            transition: 0.3s;
+            text-transform: uppercase;
+        }
+        /* State Colors */
+        .state-angry { border-color: #ef4444; color: #ef4444; text-shadow: 0 0 15px #ef4444; }
+        .state-happy { border-color: #10b981; color: #10b981; text-shadow: 0 0 15px #10b981; }
+        .state-sad { border-color: #3b82f6; color: #3b82f6; text-shadow: 0 0 15px #3b82f6; }
+        .state-neutral { border-color: #94a3b8; color: #94a3b8; text-shadow: none; }
+    </style>
+</head>
+<body>
+
+    <div class="bg-grid"></div>
+
+    <div class="container">
+        
+        <div class="sidebar glass-panel">
+            <div class="header-section">
+                <h1 class="brand-title">JARVIS <span class="version">V.8</span></h1>
+                <div class="status-dot"></div> <span class="status-text">SYSTEM ONLINE</span>
+            </div>
+            
+            <div class="controls">
+                <label class="input-label">TARGET IDENTIFICATION</label>
+                <input type="text" id="username" class="modern-input" placeholder="Enter Subject Name..." autocomplete="off">
+                
+                <div class="btn-group">
+                    <button onclick="sendMode('CAPTURE')" class="btn btn-primary">
+                        <span class="icon">◉</span> CAPTURE DATA
+                    </button>
+                    <button onclick="sendMode('SENTRY')" class="btn btn-danger">
+                        <span class="icon">◈</span> ACTIVATE SENTRY
+                    </button>
+                    <button onclick="sendMode('STANDBY')" class="btn btn-outline">
+                        <span class="icon">◎</span> STANDBY
+                    </button>
+                </div>
+
+                <div class="emotion-wrapper">
+                    <label class="input-label">SUBJECT PSYCHO-ANALYSIS</label>
+                    <div id="emotion-display" class="emotion-box">SCANNING...</div>
+                </div>
+            </div>
+
+            <div class="log-wrapper">
+                <div class="log-header">
+                    <span>/// SYSTEM LOGS</span>
+                    <span class="live-indicator">LIVE</span>
+                </div>
+                <div class="log-panel" id="log-content">
+                    <div class="log-item">Initializing interface...</div>
+                    <div class="log-item">Waiting for video stream...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-screen">
+            <div class="video-frame">
+                <div class="corner top-left"></div>
+                <div class="corner top-right"></div>
+                <div class="corner bottom-left"></div>
+                <div class="corner bottom-right"></div>
+
+                <img src="{{ url_for('video_feed') }}" class="video-feed">
+                
+                <div class="scan-line"></div>
+                <div class="overlay-badge">LIVE FEED // CAM-01</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function sendMode(modeName) {
+            let nameInput = document.getElementById('username').value;
+            let btn = event.target.closest('button'); 
+            
+            if(btn) {
+                btn.style.transform = "scale(0.95)";
+                setTimeout(() => btn.style.transform = "scale(1)", 100);
+            }
+
+            if (modeName === 'CAPTURE' && nameInput.trim() === "") {
+                document.getElementById('username').classList.add('shake');
+                setTimeout(() => document.getElementById('username').classList.remove('shake'), 500);
+                return;
+            }
+
+            fetch('/api/toggle_mode', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ mode: modeName, name: nameInput })
+            });
+        }
+
+        let lastLogCount = 0;
+        
+        setInterval(() => {
+            fetch('/api/get_logs')
+                .then(r => r.json())
+                .then(d => {
+                    // 1. UPDATE LOGS
+                    let logDiv = document.getElementById('log-content');
+                    let logHtml = "";
+                    d.logs.forEach(l => {
+                        let styledLog = l.replace("MATCH", "<span class='success'>MATCH</span>")
+                                         .replace("UNKNOWN", "<span class='danger'>UNKNOWN</span>")
+                                         .replace("CAPTURE", "<span class='warning'>CAPTURE</span>");
+                        logHtml += `<div class="log-item">${styledLog}</div>`;
+                    });
+                    logDiv.innerHTML = logHtml;
+
+                    if (d.logs.length > lastLogCount) {
+                        logDiv.scrollTop = logDiv.scrollHeight;
+                        lastLogCount = d.logs.length;
+                    }
+
+                    // 2. UPDATE EMOSI DI SIDEBAR
+                    let emoBox = document.getElementById('emotion-display');
+                    let currentEmo = d.emotion || "SCANNING";
+                    
+                    emoBox.innerText = currentEmo;
+                    emoBox.className = "emotion-box"; 
+                    
+                    if (['ANGRY', 'FEAR', 'DISGUST'].includes(currentEmo)) {
+                        emoBox.classList.add('state-angry');
+                    } else if (currentEmo === 'HAPPY') {
+                        emoBox.classList.add('state-happy');
+                    } else if (currentEmo === 'SAD') {
+                        emoBox.classList.add('state-sad');
+                    } else if (currentEmo === 'NEUTRAL') {
+                        emoBox.classList.add('state-neutral');
+                    }
+                });
+        }, 1000);
+    </script>
+</body>
+</html>
